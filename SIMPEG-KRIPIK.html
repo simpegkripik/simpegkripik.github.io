@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>SIMPEG-KRIPIK</title>
+<meta name="claude:search" content="Sistem informasi SDM sederhana untuk UMKM olahan pisang (SIMPEG-KRIPIK). Memuat dashboard karyawan, jobdesk, kehadiran, produksi, dan rekap upah bulanan. Mirip aplikasi HRIS atau payroll kecil.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#faf8f2;--card:#fff;--tx:#1f2a1f;--mut:#6b7566;--bd:#e3dfd0;--g:#2f6b3a;--y:#f2b705;--b:#4a74c9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151a15;--card:#1f261f;--tx:#eef2ea;--mut:#9aa595;--bd:#333d33;--g:#6fbf7d;--b:#7c9fe6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:16px 16px 8px}h1{margin:0;font-size:20px;color:var(--g)}header p{margin:2px 0 0;color:var(--mut);font-size:13px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 16px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5}
+nav button{border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:8px 14px;border-radius:20px;white-space:nowrap;font:inherit;cursor:pointer}
+nav button.on{background:var(--g);color:#fff;border-color:var(--g)}
+main{padding:8px 16px 40px;max-width:1000px;margin:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.kpi div{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}.kpi b{display:block;font-size:20px;color:var(--g)}.kpi span{color:var(--mut);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.grid .card{margin:0}.grid canvas{max-height:240px}
+h3{margin:0 0 8px;font-size:15px}
+label{display:block;margin:8px 0 3px;font-size:13px;color:var(--mut)}
+input,select,textarea{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+button.p{margin-top:12px;background:var(--g);color:#fff;border:0;padding:10px 16px;border-radius:8px;font:inherit;cursor:pointer}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}td.j{white-space:normal;min-width:220px}th{color:var(--mut);font-weight:600}td.n,th.n{text-align:right}
+.msg{margin-top:10px;color:var(--g);font-weight:600}
+.att{display:grid;grid-template-columns:1fr 110px;gap:6px;align-items:center;margin:4px 0}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header><h1>🍌 SIMPEG-KRIPIK</h1><p>Sistem informasi SDM UMKM olahan pisang</p></header>
+<nav id="nav"></nav>
+<main>
+<section id="t0"><div class="row card"><div><label>Periode</label><select id="fb"></select></div><div><label>Bagian</label><select id="fg"></select></div><div><label>Status</label><select id="fs"><option>Semua</option><option>Tetap</option><option>Harian</option><option>Borongan</option></select></div></div>
+<div class="kpi" id="kpi"></div>
+<div class="grid"><div class="card"><h3>Komposisi status karyawan</h3><canvas id="c1"></canvas></div><div class="card"><h3>Karyawan per bagian kerja</h3><canvas id="c2"></canvas></div><div class="card"><h3>Produksi per produk (kg jadi)</h3><canvas id="c3"></canvas></div><div class="card"><h3>Tren kehadiran harian</h3><canvas id="c4"></canvas></div><div class="card"><h3>Upah per bagian kerja (Rp)</h3><canvas id="c5"></canvas></div></div>
+<div class="card" style="margin-top:12px"><h3>📋 Jobdesk karyawan</h3><div class="tw" id="tj"></div></div>
+<div class="card"><h3>💵 Rekap upah karyawan</h3><div class="tw" id="tu"></div></div></section>
+
+<section id="t1" class="hide"><div class="card"><h3>Tambah pekerja</h3>
+<label>Nama</label><input id="a_n"><div class="row"><div><label>Status</label><select id="a_s"><option>Tetap</option><option>Harian</option><option>Borongan</option></select></div><div><label>Tarif (Rp)</label><input id="a_t" type="number" min="0" value="0"></div></div>
+<label>Bagian kerja</label><input id="a_b" list="dl"><datalist id="dl"></datalist>
+<label>ID produk borongan (mis. PR03|PR04)</label><input id="a_p"><label>Jobdesk</label><textarea id="a_j" rows="3"></textarea>
+<button class="p" id="b_a">Simpan pekerja</button></div>
+<div class="card"><h3>Ubah jobdesk</h3><label>Karyawan</label><select id="j_i"></select><label>Bagian</label><input id="j_b"><label>Jobdesk</label><textarea id="j_j" rows="3"></textarea><button class="p" id="b_j">Simpan jobdesk</button></div>
+<div class="msg" id="m1"></div></section>
+
+<section id="t2" class="hide"><div class="card"><h3>Input kehadiran</h3><label>Tanggal</label><input type="date" id="k_d"><div id="k_l"></div><button class="p" id="b_k">Simpan kehadiran</button><div class="msg" id="m2"></div></div></section>
+
+<section id="t3" class="hide"><div class="card"><h3>Input batch produksi</h3><label>Tanggal</label><input type="date" id="p_d"><label>Produk</label><select id="p_p"></select>
+<div class="row"><div><label>Bahan baku (kg)</label><input id="p_bb" type="number" min="0" step="0.1" value="0"></div><div><label>Hasil jadi (kg)</label><input id="p_hs" type="number" min="0" step="0.1" value="0"></div></div>
+<button class="p" id="b_p">Simpan batch</button><div class="msg" id="m3"></div></div>
+<div class="card"><h3>Batch terbaru</h3><div class="tw" id="tp"></div></div></section>
+
+<section id="t4" class="hide"><div class="card row"><div><label>Periode</label><select id="ub"></select></div></div><div class="card"><div class="tw" id="tr"></div><p id="tot" style="font-weight:700"></p><div class="tw" id="tbg"></div></div>
+<div class="card"><button class="p" id="b_reset" style="background:#b3402f;margin:0">Reset ke data simulasi</button></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),KEY='simpeg-kripik-v1';
+const rp=n=>'Rp '+Math.round(n).toLocaleString('id-ID'),f1=n=>n.toLocaleString('id-ID',{minimumFractionDigits:1,maximumFractionDigits:1});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function simulasi(){
+ const r=rng(7),J1='Mengiris, menggoreng, memberi varian rasa, memeriksa kualitas.',J2='Menimbang, mengemas, memberi label produk.';
+ const pekerja=[['P01','Budi Santoso','Tetap','Koordinator produksi','Mengatur jadwal, membagi tugas, dan mengawasi kegiatan produksi.',100000,''],
+ ['P02','Siti Aminah','Harian','Persiapan bahan baku','Memilih, mencuci, mengupas, dan menyiapkan pisang.',70000,''],
+ ['P03','Joko Widodo','Tetap','Produksi keripik pisang',J1,85000,''],['P04','Dewi Lestari','Harian','Produksi keripik pisang',J1,70000,''],
+ ['P05','Agus Salim','Borongan','Produksi sale pisang','Mengolah pisang, pengeringan, menyiapkan sale untuk dikemas.',2500,'PR03'],
+ ['P06','Rina Marlina','Borongan','Produksi pisang crispy/cokelat','Mengolah pisang menjadi pisang crispy dan pisang cokelat.',3000,'PR04|PR05'],
+ ['P07','Tono Hartono','Tetap','Pengemasan dan pelabelan',J2,80000,''],['P08','Lia Permata','Harian','Pengemasan dan pelabelan',J2,65000,''],
+ ['P09','Hasan Basri','Harian','Gudang dan persediaan','Mencatat stok bahan baku, bahan pendukung, dan produk jadi.',70000,''],
+ ['P10','Maya Sari','Harian','Pemasaran dan administrasi','Mencatat pesanan, mengelola penjualan, promosi produk.',75000,'']].map(a=>({id:a[0],nama:a[1],status:a[2],bagian:a[3],jobdesk:a[4],tarif:a[5],pb:a[6],aktif:'Aktif'}));
+ const produk=[['PR01','Keripik Pisang Manis','Keripik'],['PR02','Keripik Pisang Asin','Keripik'],['PR03','Sale Pisang','Sale'],['PR04','Pisang Crispy','Crispy'],['PR05','Pisang Cokelat','Cokelat']].map(a=>({id:a[0],nama:a[1],kat:a[2]}));
+ const kehadiran=[],produksi=[];let n=1;
+ for(let d=new Date(Date.UTC(2026,9,1));d<=new Date(Date.UTC(2026,10,30));d.setUTCDate(d.getUTCDate()+1)){
+  const w=d.getUTCDay();if(w===0)continue;const t=d.toISOString().slice(0,10);
+  pekerja.forEach(p=>{const x=r();let s=x<.9?'Hadir':x<.96?'Izin':'Alpa';if(p.status==='Borongan'&&w===6)s='Izin';kehadiran.push({tgl:t,id:p.id,status:s})});
+  produk.forEach(pr=>{if(r()<.55){const bb=20+Math.floor(r()*31);produksi.push({id:'B'+String(n++).padStart(3,'0'),tgl:t,prod:pr.id,bb,hasil:Math.round(bb*(.35+r()*.15)*10)/10})}});
+ }
+ return {pekerja,produk,kehadiran,produksi};
+}
+let D;
+try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){D=null}
+if(!D||!D.pekerja)D=simulasi();
+function simpan(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}
+const bulanList=()=>[...new Set(D.kehadiran.map(k=>k.tgl.slice(0,7)))].sort().reverse();
+const aktif=(bg='Semua',st='Semua')=>D.pekerja.filter(p=>p.aktif==='Aktif'&&(bg==='Semua'||p.bagian===bg)&&(st==='Semua'||p.status===st));
+function upah(bln,bg,st){
+ return aktif(bg,st).map(p=>{
+  const hh=D.kehadiran.filter(k=>k.id===p.id&&k.status==='Hadir'&&k.tgl.startsWith(bln)).length;
+  const ids=p.pb?p.pb.split('|'):[];
+  const kg=p.status==='Borongan'?D.produksi.filter(x=>x.tgl.startsWith(bln)&&ids.includes(x.prod)).reduce((a,x)=>a+x.hasil,0):0;
+  return {...p,hh,kg,total:p.status==='Borongan'?p.tarif*kg:p.tarif*hh};
+ });
+}
+function tabel(cols,rows){return '<table><thead><tr>'+cols.map(c=>`<th class="${c[2]||''}">${c[0]}</th>`).join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>`<td class="${c[2]||''}">${c[1](r)}</td>`).join('')+'</tr>').join('')+'</tbody></table>'}
+const colU=[['ID',r=>r.id],['Nama',r=>esc(r.nama)],['Bagian',r=>esc(r.bagian)],['Status',r=>r.status],['Hari hadir',r=>r.hh,'n'],['Hasil (kg)',r=>f1(r.kg),'n'],['Tarif',r=>r.tarif.toLocaleString('id-ID'),'n'],['Total upah',r=>rp(r.total),'n']];
+const WARNA={Tetap:'#2f6b3a',Harian:'#f2b705',Borongan:'#4a74c9'};let ch={};
+function gambar(id,cfg){if(ch[id])ch[id].destroy();ch[id]=new Chart($(id),cfg)}
+function dash(){
+ const bln=$('fb').value,bg=$('fg').value,st=$('fs').value;if(!bln)return;
+ const pk=aktif(bg,st),u=upah(bln,bg,st),ids=pk.map(p=>p.id);
+ const kh=D.kehadiran.filter(k=>k.tgl.startsWith(bln)&&k.status==='Hadir'&&ids.includes(k.id));
+ const pr=D.produksi.filter(x=>x.tgl.startsWith(bln));
+ $('kpi').innerHTML=`<div><b>${pk.length}</b><span>👷 Karyawan aktif</span></div><div><b>${new Set(D.produk.map(p=>p.kat)).size}</b><span>🍌 Jenis produk (${D.produk.length} varian)</span></div><div><b>${rp(u.reduce((a,x)=>a+x.total,0))}</b><span>💰 Biaya tenaga kerja ${bln}</span></div>`;
+ const tx=getComputedStyle(document.body).color,opt={plugins:{legend:{display:false}},scales:{x:{ticks:{color:tx}},y:{ticks:{color:tx}}}};
+ const cnt={};pk.forEach(p=>cnt[p.status]=(cnt[p.status]||0)+1);const ks=Object.keys(cnt);
+ gambar('c1',{type:'doughnut',data:{labels:ks.map(k=>`${k} (${cnt[k]})`),datasets:[{data:ks.map(k=>cnt[k]),backgroundColor:ks.map(k=>WARNA[k])}]},options:{plugins:{legend:{labels:{color:tx}}}}});
+ const pb={};pk.forEach(p=>pb[p.bagian]=(pb[p.bagian]||0)+1);
+ gambar('c2',{type:'bar',data:{labels:Object.keys(pb),datasets:[{data:Object.values(pb),backgroundColor:'#f2b705'}]},options:{...opt,indexAxis:'y'}});
+ gambar('c3',{type:'bar',data:{labels:D.produk.map(p=>p.nama.replace('Pisang ','')),datasets:[{data:D.produk.map(p=>pr.filter(x=>x.prod===p.id).reduce((a,x)=>a+x.hasil,0)),backgroundColor:'#2f6b3a'}]},options:opt});
+ const tr={};kh.forEach(k=>tr[k.tgl]=(tr[k.tgl]||0)+1);const tk=Object.keys(tr).sort();
+ gambar('c4',{type:'line',data:{labels:tk.map(t=>t.slice(5)),datasets:[{data:tk.map(t=>tr[t]),borderColor:'#2f6b3a',pointRadius:2,tension:.2}]},options:opt});
+ const ub={};u.forEach(x=>ub[x.bagian]=(ub[x.bagian]||0)+x.total);
+ gambar('c5',{type:'bar',data:{labels:Object.keys(ub),datasets:[{data:Object.values(ub),backgroundColor:'#4a74c9'}]},options:{...opt,indexAxis:'y'}});
+ $('tj').innerHTML=tabel([['ID',r=>r.id],['Nama',r=>esc(r.nama)],['Bagian',r=>esc(r.bagian)],['Jobdesk',r=>esc(r.jobdesk),'j'],['Status',r=>r.status]],pk);
+ $('tu').innerHTML=tabel(colU,u);
+}
+function isiPilihan(){
+ const bl=bulanList(),bgs=[...new Set(D.pekerja.map(p=>p.bagian))].sort();
+ const set=(id,opts,keep)=>{const el=$(id),v=el.value;el.innerHTML=opts.map(o=>`<option>${esc(o)}</option>`).join('');if(keep&&opts.includes(v))el.value=v};
+ set('fb',bl,1);set('ub',bl,1);set('fg',['Semua',...bgs],1);
+ $('dl').innerHTML=bgs.map(b=>`<option value="${esc(b)}">`).join('');
+ const vi=$('j_i').value;$('j_i').innerHTML=D.pekerja.map(p=>`<option value="${p.id}">${p.id} - ${esc(p.nama)}</option>`).join('');if(vi)$('j_i').value=vi;
+ $('p_p').innerHTML=D.produk.map(p=>`<option value="${p.id}">${esc(p.nama)}</option>`).join('');
+ isiJob();
+}
+function isiJob(){const p=D.pekerja.find(x=>x.id===$('j_i').value);if(p){$('j_b').value=p.bagian;$('j_j').value=p.jobdesk}}
+function formHadir(){
+ const t=$('k_d').value;if(!t)return;
+ const cur={};D.kehadiran.filter(k=>k.tgl===t).forEach(k=>cur[k.id]=k.status);
+ $('k_l').innerHTML=aktif().map(p=>`<div class="att"><span>${esc(p.nama)}</span><select data-id="${p.id}">${['Hadir','Izin','Alpa'].map(s=>`<option${(cur[p.id]||'Hadir')===s?' selected':''}>${s}</option>`).join('')}</select></div>`).join('');
+}
+function rekap(){
+ const u=upah($('ub').value);if(!u.length)return;
+ $('tr').innerHTML=tabel(colU,u);$('tot').textContent='Total biaya tenaga kerja: '+rp(u.reduce((a,x)=>a+x.total,0));
+ const g={};u.forEach(x=>g[x.bagian]=(g[x.bagian]||0)+x.total);
+ $('tbg').innerHTML=tabel([['Bagian',r=>esc(r[0])],['Biaya',r=>rp(r[1]),'n']],Object.entries(g));
+}
+function tabelProduksi(){
+ const nm=Object.fromEntries(D.produk.map(p=>[p.id,p.nama]));
+ $('tp').innerHTML=tabel([['ID',r=>r.id],['Tanggal',r=>r.tgl],['Produk',r=>nm[r.prod]],['Bahan (kg)',r=>f1(r.bb),'n'],['Hasil (kg)',r=>f1(r.hasil),'n']],D.produksi.slice().sort((a,b)=>b.tgl.localeCompare(a.tgl)||b.id.localeCompare(a.id)).slice(0,15));
+}
+function refresh(){isiPilihan();dash();rekap();tabelProduksi();formHadir()}
+const judul=['Dashboard','Pekerja','Kehadiran','Produksi','Rekap upah'];
+$('nav').innerHTML=judul.map((j,i)=>`<button data-i="${i}">${j}</button>`).join('');
+function tab(i){document.querySelectorAll('nav button').forEach((b,k)=>b.classList.toggle('on',k===i));for(let k=0;k<5;k++)$('t'+k).classList.toggle('hide',k!==i);if(i===0)dash();location.hash='tab'+i}
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b)tab(+b.dataset.i)};
+['fb','fg','fs'].forEach(id=>$(id).onchange=dash);$('ub').onchange=rekap;$('j_i').onchange=isiJob;$('k_d').onchange=formHadir;
+$('b_a').onclick=()=>{const n=$('a_n').value.trim();if(!n){$('m1').textContent='⚠️ Nama wajib diisi.';return}
+ let k=D.pekerja.length+1,id;do{id='P'+String(k++).padStart(2,'0')}while(D.pekerja.some(p=>p.id===id));
+ D.pekerja.push({id,nama:n,status:$('a_s').value,bagian:$('a_b').value,jobdesk:$('a_j').value,tarif:+$('a_t').value||0,pb:$('a_p').value.trim(),aktif:'Aktif'});
+ simpan();refresh();$('m1').textContent='✅ Pekerja '+id+' ditambahkan.';['a_n','a_b','a_p','a_j'].forEach(i=>$(i).value='')};
+$('b_j').onclick=()=>{const p=D.pekerja.find(x=>x.id===$('j_i').value);p.bagian=$('j_b').value;p.jobdesk=$('j_j').value;simpan();refresh();$('m1').textContent='✅ Jobdesk diperbarui.'};
+$('b_k').onclick=()=>{const t=$('k_d').value;if(!t)return;D.kehadiran=D.kehadiran.filter(k=>k.tgl!==t);
+ $('k_l').querySelectorAll('select').forEach(s=>D.kehadiran.push({tgl:t,id:s.dataset.id,status:s.value}));
+ D.kehadiran.sort((a,b)=>a.tgl.localeCompare(b.tgl)||a.id.localeCompare(b.id));simpan();refresh();$('m2').textContent='✅ Kehadiran '+t+' tersimpan.'};
+$('b_p').onclick=()=>{const t=$('p_d').value;if(!t){$('m3').textContent='⚠️ Pilih tanggal.';return}
+ let k=D.produksi.length+1,id;do{id='B'+String(k++).padStart(3,'0')}while(D.produksi.some(p=>p.id===id));
+ D.produksi.push({id,tgl:t,prod:$('p_p').value,bb:+$('p_bb').value||0,hasil:+$('p_hs').value||0});simpan();refresh();$('m3').textContent='✅ Batch '+id+' tersimpan.'};
+let sure=false;$('b_reset').onclick=()=>{if(!sure){sure=true;$('b_reset').textContent='Tekan lagi untuk konfirmasi reset';return}D=simulasi();simpan();sure=false;$('b_reset').textContent='Reset ke data simulasi';refresh()};
+$('k_d').value=$('p_d').value='2026-12-01';
+refresh();tab(Math.max(0,Math.min(4,+(location.hash.match(/tab(\d)/)||[0,0])[1])));
+</script>
+</body>
+</html>
